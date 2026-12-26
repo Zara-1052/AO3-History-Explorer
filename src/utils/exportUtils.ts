@@ -1,8 +1,7 @@
 // src/utils/exportUtils.ts
-import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 import { WorkData } from '../types/AO3Types';
-import { isDeletedWork } from './dataProcessing';
+import { isDeletedWork } from './columns';
 
 // Transform deleted works to show consistent values with UI display
 const transformWorkForExport = (work: WorkData): WorkData => {
@@ -17,8 +16,9 @@ const transformWorkForExport = (work: WorkData): WorkData => {
 };
 
 // Export works data to Excel
-export const exportToExcel = (works: WorkData[], filename = 'ao3_history.xlsx'): void => {
+export const exportToExcel = async (works: WorkData[], filename = 'ao3_history.xlsx') => {
   try {
+    const XLSX = await import('xlsx');
     // Transform deleted works to match UI display
     const transformedWorks = works.map(transformWorkForExport);
 

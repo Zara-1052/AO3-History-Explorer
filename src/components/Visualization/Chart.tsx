@@ -71,8 +71,8 @@ export const Chart: React.FC<ChartProps> = ({
           }
         },
         tooltip: {
-          titleColor: textColor,
-          bodyColor: textColor,
+          titleColor: "#fff",
+          bodyColor: "#fff",
         }
       },
       scales: type === 'bar' ? {
@@ -85,10 +85,12 @@ export const Chart: React.FC<ChartProps> = ({
           }
         },
         y: {
+          beginAtZero: true,
           grid: {
             color: gridColor
           },
           ticks: {
+            precision: 0,
             color: textColor
           }
         }

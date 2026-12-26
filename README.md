@@ -1,14 +1,10 @@
 # AO3 History Explorer
 
-AO3 History Explorer is a comprehensive web application designed to help Archive of Our Own (AO3) users analyze and export their reading history. The application works together with the [AO3-History-Exporter](https://github.com/Zaki-1052/AO3-History-Exporter) browser extension to provide a seamless experience for exploring your AO3 reading habits.
+Search your Archive of Our Own reading history, compare counts and find your way back to a work. Built by [Zara](https://github.com/Zara-1052).
 
-![AO3 History Explorer Screenshot](ao3-history-explorer.png)
+[Open the web app](https://ao3-history.zalibhai.com/) · [Get AO3 History Exporter](https://github.com/Zara-1052/AO3-History-Exporter) · [Firefox add-on](https://addons.mozilla.org/en-US/firefox/addon/ao3-history-exporter/)
 
-**Important**: You *must* export your data with the linked extension above before using this web app.
-- Please follow the instructions in that [ReadMe](https://github.com/Zaki-1052/AO3-History-Exporter) to install as a TaperMonkey Script or temporary extension first.
-- You can also download it as a free **[Add-On from the Firefox Store](https://addons.mozilla.org/en-US/firefox/addon/ao3-history-exporter/)**
-
-### **[Web App URL](https://ao3-history.nazalibhai.com/)**
+![History table in light mode with synthetic example works](docs/history-table.png)
 
 ## Table of Contents
 
@@ -35,31 +31,25 @@ The application consists of two components:
 1. A browser extension that exports your AO3 reading history data
 2. This web application that processes, displays, and analyzes that data
 
-All data processing happens client-side in your browser, ensuring your reading history remains private.
+**For privacy, use Download JSON and open the file here.** Explorer reads that file in your browser. Only your theme and column layout are saved locally. The exporter's older direct link puts the history in the URL query, which reaches the web host before Explorer can remove it from the address bar. Long URLs may fail to load.
 
 ## Features
 
 ### Data Import
-- Seamless integration with the AO3-History-Exporter browser extension
 - Direct JSON file upload for previously exported data
 - URL parameter support for extension integration
 
 ### Interactive Data Table
-- View all your reading history in a sortable, filterable table
-- Search across all fields (titles, authors, fandoms, etc.)
-- Filter by multiple criteria simultaneously:
-  - Fandom
-  - Author
-  - Category (M/M, F/F, etc.)
-  - Completion status
-  - Word count range
-  - And more
-- Pagination for large datasets with adjustable rows per page
+- Sort by any column. Keep the work title in view while you scroll.
+- Search titles, authors, fandoms, tags and series.
+- Pick from 22 columns. Add kudos, relationships, tags, language and other details, or hide fields you rarely use.
+- Set date and numeric ranges, search within a column, include or exclude exact values and require several tags.
+- Open works, authors, series and tags on AO3. Copy a work link from the pinned title column.
 
 ### Statistics & Visualizations
 - Summary statistics:
   - Total works read
-  - Total words read
+  - Total words across available works
   - Average word count
   - Most visited work
   - Top authors
@@ -78,8 +68,8 @@ All data processing happens client-side in your browser, ensuring your reading h
 ### User Experience
 - Dark/light mode toggle
 - Responsive design
-- Collapsible filter panel
-- Fast performance even with large datasets (6000+ works)
+- Keyboard-accessible sorting and filter dialogs
+- Adjustable page sizes of 10, 20, 50 or 100 entries
 
 ## System Requirements
 
@@ -92,14 +82,17 @@ All data processing happens client-side in your browser, ensuring your reading h
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/ao3-history-explorer.git
-cd ao3-history-explorer
+git clone https://github.com/Zara-1052/AO3-History-Explorer.git
+cd AO3-History-Explorer
 
 # Install dependencies
-npm install
+npm ci
 
 # Start development server
 npm run dev
+
+# Run the filter and sorting tests with Node.js 24
+npm test
 
 # Build for production
 npm run build
@@ -107,45 +100,34 @@ npm run build
 
 ### Browser Extension Setup
 
-Visit the [AO3-History-Exporter](https://github.com/yourusername/AO3-History-Exporter) repository for installation instructions.
+Visit the [AO3-History-Exporter](https://github.com/Zara-1052/AO3-History-Exporter) repository for installation instructions.
 
 ## Usage
 
-### With Browser Extension
+### Load your history
 
-1. Install the AO3-History-Exporter browser extension
-2. Navigate to your AO3 reading history page
-3. Click the extension button in your browser toolbar
-4. The extension will collect your history data and redirect you to AO3 History Explorer with your data
-5. Explore, analyze, and export your reading history
+Open your History page on AO3 with the [exporter](https://github.com/Zara-1052/AO3-History-Exporter#usage) installed. Select **Export Reading History**, then **Download JSON**. Drop that file onto Explorer or choose **Choose JSON file**. Reloading the page clears the loaded history and your filters.
 
-### With Direct File Upload
+### Find a work
 
-1. If you've previously exported your data as a JSON file:
-2. Visit the AO3 History Explorer web application
-3. Click "Upload File" and select your JSON data file
-4. The application will load and display your reading history
+Select **Columns** to show, hide or move columns. The title stays pinned. Fandoms appear under the title until you add a separate Fandoms column. **Restore defaults** brings back the original eight columns.
 
-### Analyzing Your Data
+Select a heading to sort, or its funnel to filter. **Filters** also lists hidden columns. Pick a fandom, then choose a **Rating**, a **Category** such as F/F or Gen, or a specific pairing under **Relationships**. Each checklist reflects the other filters and search text. Previously selected values stay available so you can remove them.
 
-#### Table View
-- Sort any column by clicking its header
-- Filter using the expandable filter panel
-- Search across all fields using the search box
-- Adjust rows per page and navigate between pages
-- Export your filtered data using the export buttons
+Enable **Kudos** once in **Columns**. Click its heading to see the most kudosed matches first. Numeric columns start highest first and a second click reverses the order.
 
-#### Statistics View
-- View summary statistics about your reading habits
-- See your most-read authors and fandoms
-- Analyze your reading patterns
+- Different columns must all match. Within a column, including several values matches any of them unless you select **Require every included value**. An excluded value always rules out a work.
+- **Search values** narrows the checklist. **Text filters** tests the actual contents of the column, ignoring case. Numeric and date limits include both endpoints. Unknown dates do not match a range.
+- A filter stays active when you hide its column. Select its name above the table to edit it, or use **Clear all** to clear the search and every filter.
+- Select a title to open AO3 in another tab. Use the copy icon beside it to copy its link. If the browser blocks clipboard access, use the link's context menu.
 
-#### Visualizations View
-- Explore your reading history through charts:
-  - Fandom distribution
-  - Word count distribution
-  - Rating distribution
-  - Relationship category distribution
+### Read counts and export results
+
+The totals above the table cover every matching page. Deleted entries remain in the history and downloads but are excluded from statistics and charts. Words count once per available entry, even after multiple visits. Author counts use the exported display name. A work can contribute to more than one fandom or category.
+
+Statistics and Visualizations open on **All works** when you leave the table. Select **Matching works** to summarize the filtered results. That choice carries between the two summary tabs until you return to the table. Your filters and sort stay in place. Use links in rankings and below the fandom chart to open AO3. Missing links appear as plain text.
+
+**Export** lets you choose matching entries across all pages or the complete history. Column settings only affect the table. JSON retains the nested record structure, Excel includes expanded metadata and CSV keeps the original shorter field list.
 
 ## Technical Details
 
@@ -156,10 +138,10 @@ AO3 History Explorer is built with modern web technologies:
 - **State Management**: React Context API
 - **Build Tool**: Vite
 - **Charts**: Chart.js with react-chartjs-2
-- **Table Virtualization**: react-window for handling large datasets
+- **Table**: Native HTML with sticky headings, a pinned title and bounded pagination
 - **Export Functionality**: xlsx, file-saver
 
-All data processing happens client-side in the browser, ensuring user privacy.
+Chart.js loads when you open Visualizations. Spreadsheet code loads only for Excel downloads.
 
 ## Project Structure
 
@@ -181,7 +163,8 @@ ao3-history-explorer/
 │   ├── types/
 │   │   └── AO3Types.ts         # TypeScript type definitions
 │   ├── utils/
-│   │   ├── dataProcessing.ts   # Data processing utilities
+│   │   ├── columns.ts          # Column definitions, filtering and sorting
+│   │   ├── dataProcessing.ts   # Validation, statistics and charts
 │   │   └── exportUtils.ts      # Export functionality
 │   ├── App.tsx                 # Main application component
 │   └── main.tsx                # Application entry point
@@ -202,8 +185,8 @@ ao3-history-explorer/
 
 1. Data is imported via URL parameter or file upload
 2. The DataContext manages the application state
-3. Filtering and sorting are applied in memory
-4. Components render views of the filtered/sorted data
+3. Filtering and sorting run once per change in memory
+4. The table pages the sorted results. Summaries use the selected scope
 5. Export functions format and download the data in the chosen format
 
 ## Contributing

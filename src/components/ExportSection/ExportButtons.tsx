@@ -1,85 +1,51 @@
 // src/components/ExportSection/ExportButtons.tsx
-import React, { useState } from 'react';
-import { Button } from '../common/Button';
-import { Icon } from '../common/Icon';
-import { Card } from '../common/Card';
+import { useState } from 'react';
+import { FiDownload } from 'react-icons/fi';
+import { Dialog } from '../common/Dialog';
 import { useData } from '../../context/DataContext';
-import { exportToExcel, exportToJSON, exportToCSV } from '../../utils/exportUtils';
 
-export const ExportButtons: React.FC = () => {
-  const { works } = useData();
-  const [exportError, setExportError] = useState<string | null>(null);
+export function ExportButtons() {
+  const { works, sorted, filtered } = useData();
+  const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const entries = all || !filtered ? works : sorted;
 
-  const handleExportToExcel = () => {
+  async function download(format: 'Excel' | 'CSV' | 'JSON') {
+    setError('');
+    setBusy(true);
     try {
-      setExportError(null);
-      exportToExcel(works);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Export failed';
-      setExportError(message);
+      const exports = await import('../../utils/exportUtils');
+      await exports[`exportTo${format}`](entries);
+      setOpen(false);
+    } catch {
+      setError('Could not download the file. Check your connection and browser permissions, then try again.');
+    } finally {
+      setBusy(false);
     }
-  };
+  }
 
-  const handleExportToJSON = () => {
-    try {
-      setExportError(null);
-      exportToJSON(works);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Export failed';
-      setExportError(message);
-    }
-  };
-
-  const handleExportToCSV = () => {
-    try {
-      setExportError(null);
-      exportToCSV(works);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Export failed';
-      setExportError(message);
-    }
-  };
-
-  return (
-    <Card title="Export Data">
-      {exportError && (
-        <div className="mb-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md">
-          <p className="text-sm text-red-700 dark:text-red-300">{exportError}</p>
-        </div>
-      )}
-      <div className="space-y-3">
-        <Button
-          onClick={handleExportToExcel}
-          disabled={works.length === 0}
-          fullWidth
-          className="flex items-center justify-center"
-        >
-          <Icon icon="download" size="sm" className="mr-2" />
-          Export to Excel
-        </Button>
-
-        <Button
-          onClick={handleExportToCSV}
-          disabled={works.length === 0}
-          variant="secondary"
-          fullWidth
-          className="flex items-center justify-center"
-        >
-          <Icon icon="download" size="sm" className="mr-2" />
-          Export to CSV
-        </Button>
-
-        <Button
-          onClick={handleExportToJSON}
-          disabled={works.length === 0}
-          variant="secondary"
-          fullWidth
-          className="flex items-center justify-center"
-        >
-          <Icon icon="download" size="sm" className="mr-2" />
-          Export to JSON
-        </Button>
+  return <>
+    <button className="control export" disabled={busy} onClick={() => {
+      setAll(!sorted.length);
+      setError('');
+      setOpen(true);
+    }}><FiDownload />{busy ? 'Exporting…' : 'Export'}</button>
+    {open && <Dialog title="Export history" close={() => setOpen(false)}>
+      {filtered && <select className="w-full mb-3" aria-label="Export scope" value={all ? 'all' : 'matches'}
+        onChange={e => setAll(e.target.value === 'all')} disabled={busy}>
+        <option value="matches" disabled={!sorted.length}>Matching entries ({sorted.length})</option>
+        <option value="all">All entries ({works.length})</option>
+      </select>}
+      <p className="muted mb-4">Download {entries.length.toLocaleString()} entries across all pages. Each format keeps its usual fields regardless of which columns are visible.</p>
+      <div className="flex flex-wrap gap-2">
+        {(['Excel', 'CSV', 'JSON'] as const).map(format =>
+          <button key={format} className="control" disabled={busy} onClick={() => download(format)}>
+            <FiDownload />{format}
+          </button>)}
       </div>
-    </Card>
-  );
-};
+      {error && <p role="alert" className="mt-3">{error}</p>}
+    </Dialog>}
+  </>;
+}
