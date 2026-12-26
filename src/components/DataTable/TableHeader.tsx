@@ -1,52 +1,29 @@
 // src/components/DataTable/TableHeader.tsx
-import React from 'react';
-import { Icon } from '../common/Icon';
-import { SortConfig } from '../../types/AO3Types';
+import { FiArrowDown, FiArrowUp, FiFilter } from 'react-icons/fi';
+import { useData } from '../../context/DataContext';
+import { columns, hasFilter } from '../../utils/columns';
 
-interface Column {
-  key: string;
-  label: string;
-  sortable: boolean;
-  width?: string;
-  span?: number; // Added span property
+export function TableHeader() {
+  const { visible, sortConfig, setSortConfig, setFilterField, filters } = useData();
+  return <thead><tr>
+    {visible.map(field => {
+      const { label, kind } = columns[field];
+      const sorted = sortConfig.key === field;
+      const ascending = sorted && sortConfig.direction === 'asc';
+      const descendingNext = sorted ? ascending : kind === 'number';
+      const filtered = hasFilter(filters[field] ?? {});
+      return <th key={field} scope="col" aria-sort={sorted ? ascending ? 'ascending' : 'descending' : undefined}>
+        <div className="flex items-center">
+          <button className={'flex grow items-center gap-1 py-3 ' + (kind === 'number' ? 'justify-end' : '')}
+            onClick={() => setSortConfig({ key: field, direction: descendingNext ? 'desc' : 'asc' })}>
+            {label} {sorted && (ascending ? <FiArrowUp /> : <FiArrowDown />)}
+          </button>
+          <button className={'action filter-icon ' + (filtered ? 'selected' : '')}
+            title={'Filter ' + label} aria-label={'Filter ' + label} onClick={() => setFilterField(field)}>
+            <FiFilter />
+          </button>
+        </div>
+      </th>;
+    })}
+  </tr></thead>;
 }
-
-interface TableHeaderProps {
-  columns: Column[];
-  sortConfig: SortConfig;
-  onSort: (key: string) => void;
-}
-
-export const TableHeader: React.FC<TableHeaderProps> = ({ columns, sortConfig, onSort }) => {
-  return (
-    <thead className="bg-gray-50 dark:bg-gray-700">
-      <tr className="grid grid-cols-10">
-        {columns.map((column) => (
-          <th
-            key={column.key}
-            onClick={() => column.sortable ? onSort(column.key) : undefined}
-            className={`
-              px-4 py-3 text-left text-xs font-medium uppercase tracking-wider
-              ${column.span ? `col-span-${column.span}` : ''}
-              ${column.width || ''}
-              ${column.sortable ? 'cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600' : ''}
-              ${sortConfig.key === column.key 
-                ? 'text-ao3-red dark:text-white bg-gray-100 dark:bg-gray-600' 
-                : 'text-gray-500 dark:text-gray-300'}
-            `}
-          >
-            <div className="flex items-center space-x-1">
-              <span>{column.label}</span>
-              {sortConfig.key === column.key && (
-                <Icon 
-                  icon={sortConfig.direction === 'asc' ? 'sort-asc' : 'sort-desc'} 
-                  size="sm"
-                />
-              )}
-            </div>
-          </th>
-        ))}
-      </tr>
-    </thead>
-  );
-};

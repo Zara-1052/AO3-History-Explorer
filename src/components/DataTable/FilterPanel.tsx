@@ -1,280 +1,153 @@
 // src/components/DataTable/FilterPanel.tsx
-import React, { useState } from 'react';
-import { Icon } from '../common/Icon';
+import { useMemo, useState, type ReactNode } from 'react';
+import { FiFilter, FiSearch, FiX } from 'react-icons/fi';
 import { useData } from '../../context/DataContext';
-import { FilterOptions } from '../../types/AO3Types'; // Make sure this import exists
+import { choices, columns, fields, filterWorks, hasFilter, type ColumnFilter, type Field } from '../../utils/columns';
+import { Dialog } from '../common/Dialog';
+import { ColumnSettings } from './ColumnSettings';
 
-export const FilterPanel: React.FC = () => {
-  const { 
-    filterOptions, 
-    setFilterOptions, 
-    searchTerm, 
-    setSearchTerm,
-    availableFilters
-  } = useData();
-  
-  const [isExpanded, setIsExpanded] = useState(false);
-  
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchTerm(e.target.value);
-  };
-  
-  const handleFilterChange = <K extends keyof FilterOptions>(
-    key: K, 
-    value: FilterOptions[K]
-  ) => {
-    setFilterOptions({
-      ...filterOptions,
-      [key]: value
+function describe(rule: ColumnFilter) {
+  return [
+    rule.contains?.trim() && 'contains “' + rule.contains.trim() + '”',
+    rule.excludesText?.trim() && 'excludes “' + rule.excludesText.trim() + '”',
+    rule.include?.join(rule.requireAll ? ' and ' : ' or '),
+    rule.exclude?.length && 'except ' + rule.exclude.join(', '),
+    rule.min && '≥ ' + rule.min,
+    rule.max && '≤ ' + rule.max,
+  ].filter(Boolean).join(', ');
+}
+
+function Conditions({ field }: { field: Field }) {
+  const { works, filters, setFilters, searchTerm } = useData();
+  const [term, setTerm] = useState('');
+  const [limit, setLimit] = useState(60);
+  const rule = filters[field] ?? {};
+  const column = columns[field];
+  const items = useMemo(() => {
+    if (column.kind === 'date' || column.kind === 'number') return [];
+    // Ignore this column's own rule so checking one pairing leaves the others available.
+    const otherFilters = { ...filters };
+    delete otherFilters[field];
+    const candidates = filterWorks(works, searchTerm, otherFilters);
+    return choices(candidates, field, filters[field]);
+  }, [works, searchTerm, field, column, filters]);
+  const found = useMemo(() => {
+    const query = term.toLowerCase();
+    return query ? items.filter(item => item.toLowerCase().includes(query)) : items;
+  }, [term, items]);
+
+  function update(changes: ColumnFilter) {
+    setFilters({ ...filters, [field]: { ...rule, ...changes } });
+  }
+
+  if (column.kind === 'date' || column.kind === 'number') {
+    const date = column.kind === 'date';
+    const reversed = rule.min && rule.max && (date ? rule.min > rule.max : +rule.min > +rule.max);
+    return <>
+      <div className="grid grid-cols-2 gap-3">
+        {(['min', 'max'] as const).map(bound => (
+          <label key={bound}>{bound === 'min' ? 'From' : 'To'}
+            <input className="block w-full mt-1" type={date ? 'date' : 'number'} min={date ? undefined : 0}
+              value={rule[bound] ?? ''} onChange={e => update({ [bound]: e.target.value })} />
+          </label>
+        ))}
+      </div>
+      <p className="mt-3 muted">{reversed ? 'The start must be at or below the end.' : 'Includes both limits. Leave either blank for no limit.'}</p>
+    </>;
+  }
+
+  function toggle(mode: 'include' | 'exclude', value: string) {
+    const other = mode === 'include' ? 'exclude' : 'include';
+    const selected = rule[mode] ?? [];
+    update({
+      [mode]: selected.includes(value) ? selected.filter(v => v !== value) : [...selected, value],
+      [other]: rule[other]?.filter(v => v !== value),
     });
-  };
-  
-  const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>, key: 'fandoms' | 'authors' | 'ratings' | 'tags' | 'categories') => {
-    const value = e.target.value;
-    if (value === '') return;
-    
-    // Add to the array if not already there
-    if (!filterOptions[key].includes(value)) {
-      handleFilterChange(key, [...filterOptions[key], value]);
-    }
-    
-    // Reset the select
-    e.target.value = '';
-  };
-  
-  const handleRemoveFilter = (key: 'fandoms' | 'authors' | 'ratings' | 'tags' | 'categories', value: string) => {
-    handleFilterChange(key, filterOptions[key].filter(item => item !== value));
-  };
-  
-  const handleClearAllFilters = () => {
-    setFilterOptions({
-      fandoms: [],
-      authors: [],
-      ratings: [],
-      categories: [], // Added categories
-      minWordCount: 0,
-      maxWordCount: Infinity,
-      minVisits: 0,
-      maxVisits: Infinity,
-      tags: [],
-      completionStatus: 'all'
-    });
-    setSearchTerm('');
-  };
+  }
 
-  const hasActiveFilters = 
-    filterOptions.fandoms.length > 0 || 
-    filterOptions.authors.length > 0 || 
-    filterOptions.ratings.length > 0 ||
-    filterOptions.categories.length > 0 || // Added categories
-    filterOptions.tags.length > 0 ||
-    filterOptions.completionStatus !== 'all' ||
-    filterOptions.minWordCount > 0 ||
-    filterOptions.maxWordCount !== Infinity;
+  return <>
+    <details className="mb-3" open={!!(rule.contains || rule.excludesText) || undefined}>
+      <summary className="cursor-pointer">Text filters</summary>
+      <div className="grid grid-cols-2 gap-2 mt-2">
+        <label>Contains
+          <input type="search" className="w-full mt-1" value={rule.contains ?? ''} onChange={e => update({ contains: e.target.value })} />
+        </label>
+        <label>Doesn’t contain
+          <input type="search" className="w-full mt-1" value={rule.excludesText ?? ''} onChange={e => update({ excludesText: e.target.value })} />
+        </label>
+      </div>
+    </details>
+    <input type="search" aria-label="Search values" className="w-full" placeholder={'Search ' + items.length.toLocaleString() + ' values'}
+      value={term} onChange={e => { setTerm(e.target.value); setLimit(60); }} />
+    {column.kind === 'list' && <label className="flex items-center gap-2 mt-3">
+      <input type="checkbox" checked={!!rule.requireAll} onChange={e => update({ requireAll: e.target.checked })} />
+      Require every included value
+    </label>}
+    <div className="choice-grid muted mt-3 border-b py-1"><span>Value</span><span>Include</span><span>Exclude</span></div>
+    <div className="max-h-[36vh] overflow-auto">
+      {found.slice(0, limit).map(item => (
+        <div key={item} className="choice-grid border-b">
+          <span className="break-words">{item}</span>
+          {(['include', 'exclude'] as const).map(mode => (
+            <label key={mode} className="block py-2 cursor-pointer">
+              <input type="checkbox" aria-label={mode + ' ' + item} checked={rule[mode]?.includes(item) ?? false}
+                onChange={() => toggle(mode, item)} />
+            </label>
+          ))}
+        </div>
+      ))}
+      {!found.length && <p className="py-3 muted">No values found.</p>}
+      {limit < found.length && <button className="text-action py-2" onClick={() => setLimit(limit + 60)}>Show more</button>}
+    </div>
+  </>;
+}
 
-  // Define standard AO3 categories if they're not in availableFilters
-  const standardCategories = [
-    'M/M',
-    'F/F', 
-    'F/M',
-    'Gen',
-    'Multi',
-    'Other'
-  ];
+export function FilterPanel({ children }: { children: ReactNode }) {
+  const { filters, setFilters, searchTerm, setSearchTerm, filterField, setFilterField,
+    activeTab, works, matches, filtered, showAll, setShowAll } = useData();
+  const active = fields.filter(field => hasFilter(filters[field] ?? {}));
 
-  // Use available categories from data or fallback to standard ones
-  const categoryOptions = availableFilters.categories?.length 
-    ? availableFilters.categories 
-    : standardCategories;
+  function remove(field: Field) {
+    const next = { ...filters };
+    delete next[field];
+    setFilters(next);
+  }
 
   return (
-    <div className="border border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden">
-      {/* Custom header with visible toggle button */}
-      <div className="p-4 bg-gray-100 dark:bg-gray-800 flex justify-between items-center">
-        <h3 className="font-medium">Filters</h3>
-        <button
-          onClick={() => setIsExpanded(!isExpanded)}
-          className="p-2 bg-gray-200 dark:bg-gray-700 rounded hover:bg-gray-300 dark:hover:bg-gray-600"
-        >
-          {isExpanded ? 'Hide' : 'Show'}
-        </button>
-      </div>
-      
-      <div className="p-4 space-y-4">
-        {/* Search is always visible */}
-        <div className="relative rounded-md shadow-sm">
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <Icon icon="search" size="sm" className="text-gray-400" />
-          </div>
-          <input
-            type="text"
-            placeholder="Search in titles, authors, fandoms..."
-            value={searchTerm}
-            onChange={handleSearchChange}
-            className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm 
-                      bg-white dark:bg-gray-700 text-ao3-darkgray dark:text-white
-                      focus:ring-2 focus:ring-ao3-red focus:border-ao3-red"
-          />
-        </div>
-        
-        {/* Active filters summary */}
-        {hasActiveFilters && (
-          <div className="pt-2">
-            <div className="flex items-center justify-between mb-2">
-              <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300">Active Filters</h4>
-              <button
-                onClick={handleClearAllFilters}
-                className="text-xs text-ao3-red hover:text-ao3-darkred dark:hover:text-red-400"
-              >
-                Clear All
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {filterOptions.fandoms.map(fandom => (
-                <span key={fandom} className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100">
-                  {fandom}
-                  <button
-                    type="button"
-                    className="ml-1.5 inline-flex text-blue-500 dark:text-blue-300 hover:text-blue-600 dark:hover:text-blue-200"
-                    onClick={() => handleRemoveFilter('fandoms', fandom)}
-                  >
-                    <Icon icon="x" size="sm" />
-                  </button>
-                </span>
-              ))}
-              
-              {/* Show active category filters */}
-              {filterOptions.categories.map(category => (
-                <span key={category} className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-100">
-                  {category}
-                  <button
-                    type="button"
-                    className="ml-1.5 inline-flex text-purple-500 dark:text-purple-300 hover:text-purple-600 dark:hover:text-purple-200"
-                    onClick={() => handleRemoveFilter('categories', category)}
-                  >
-                    <Icon icon="x" size="sm" />
-                  </button>
-                </span>
-              ))}
-              
-              {/* Other active filters would go here */}
-            </div>
-          </div>
+    <section className="mb-4 text-sm" aria-label="History controls">
+      <div className="toolbar flex flex-wrap items-center gap-2">
+        <label className="relative grow basis-64">
+          <FiSearch className="absolute left-3 top-3 muted" />
+          <input type="search" aria-label="Search history" className="w-full pl-9" placeholder="Search titles, authors, fandoms, tags…"
+            value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+        </label>
+        <button className="control" onClick={() => setFilterField(active[0] ?? 'fandoms')}><FiFilter />Filters {active.length || ''}</button>
+        {activeTab === 'table' ? <ColumnSettings /> : filtered && (
+          <select aria-label="Summary scope" value={showAll ? 'all' : 'matches'} onChange={e => setShowAll(e.target.value === 'all')}>
+            <option value="matches">Matching works</option>
+            <option value="all">All works</option>
+          </select>
         )}
-        
-        {/* Expanded filter controls */}
-        {isExpanded && (
-          <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700 space-y-4">
-            {/* Fandom Filter */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Fandom Filter
-              </label>
-              <select
-                className="block w-full py-2 px-3 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm 
-                           bg-white dark:bg-gray-700 text-ao3-darkgray dark:text-white
-                           focus:ring-2 focus:ring-ao3-red focus:border-ao3-red"
-                onChange={(e) => handleSelectChange(e, 'fandoms')}
-                value=""
-              >
-                <option value="" disabled>Select a fandom... ({availableFilters.fandoms?.length || 0} available)</option>
-                {availableFilters.fandoms?.map(fandom => (
-                  <option key={fandom} value={fandom}>{fandom}</option>
-                ))}
-              </select>
-            </div>
-            
-            {/* NEW: Category Filter */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Category Filter
-              </label>
-              <select
-                className="block w-full py-2 px-3 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm 
-                           bg-white dark:bg-gray-700 text-ao3-darkgray dark:text-white
-                           focus:ring-2 focus:ring-ao3-red focus:border-ao3-red"
-                onChange={(e) => handleSelectChange(e, 'categories')}
-                value=""
-              >
-                <option value="" disabled>Select a category...</option>
-                {categoryOptions.map((category: string) => (
-                  <option key={category} value={category}>{category}</option>
-                ))}
-              </select>
-            </div>
-            
-            {/* Author Filter */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Author Filter
-              </label>
-              <select
-                className="block w-full py-2 px-3 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm 
-                           bg-white dark:bg-gray-700 text-ao3-darkgray dark:text-white
-                           focus:ring-2 focus:ring-ao3-red focus:border-ao3-red"
-                onChange={(e) => handleSelectChange(e, 'authors')}
-                value=""
-              >
-                <option value="" disabled>Select an author... ({availableFilters.authors?.length || 0} available)</option>
-                {availableFilters.authors?.map(author => (
-                  <option key={author} value={author}>{author}</option>
-                ))}
-              </select>
-            </div>
-            
-            {/* Completion Status */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Completion Status
-              </label>
-              <select
-                className="block w-full py-2 px-3 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm 
-                           bg-white dark:bg-gray-700 text-ao3-darkgray dark:text-white
-                           focus:ring-2 focus:ring-ao3-red focus:border-ao3-red"
-                value={filterOptions.completionStatus}
-                onChange={(e) => handleFilterChange('completionStatus', e.target.value as 'all' | 'complete' | 'incomplete')}
-              >
-                <option value="all">All Works</option>
-                <option value="complete">Complete Works Only</option>
-                <option value="incomplete">Work in Progress Only</option>
-              </select>
-            </div>
-            
-            {/* Word Count Range */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Word Count Range
-              </label>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <input
-                    type="number"
-                    placeholder="Min Words"
-                    min="0"
-                    value={filterOptions.minWordCount || ""}
-                    onChange={(e) => handleFilterChange('minWordCount', e.target.value ? Number(e.target.value) : 0)}
-                    className="block w-full py-2 px-3 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm 
-                               bg-white dark:bg-gray-700 text-ao3-darkgray dark:text-white
-                               focus:ring-2 focus:ring-ao3-red focus:border-ao3-red"
-                  />
-                </div>
-                <div>
-                  <input
-                    type="number"
-                    placeholder="Max Words"
-                    min="0"
-                    value={filterOptions.maxWordCount === Infinity ? "" : filterOptions.maxWordCount}
-                    onChange={(e) => handleFilterChange('maxWordCount', e.target.value ? Number(e.target.value) : Infinity)}
-                    className="block w-full py-2 px-3 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm 
-                               bg-white dark:bg-gray-700 text-ao3-darkgray dark:text-white
-                               focus:ring-2 focus:ring-ao3-red focus:border-ao3-red"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        {children}
       </div>
-    </div>
+      {filtered && <div className="flex flex-wrap items-center gap-2 mt-3">
+        <span role="status">{matches.length.toLocaleString()} matching entries of {works.length.toLocaleString()}</span>
+        {active.map(field => <div className="flex surface border rounded max-w-full items-center" key={field}>
+          <button className="px-2 py-1 truncate" onClick={() => setFilterField(field)}>
+            {columns[field].label} · {describe(filters[field]!)}
+          </button>
+          <button className="action" aria-label={'Remove ' + columns[field].label + ' filter'} onClick={() => remove(field)}><FiX /></button>
+        </div>)}
+        <button className="text-action" onClick={() => { setSearchTerm(''); setFilters({}); }}>Clear all</button>
+      </div>}
+      {filterField && <Dialog title="Filter history" close={() => setFilterField(null)}
+        footer={<button className="text-action" onClick={() => remove(filterField)}>Clear this column</button>}>
+        <p role="status" className="mb-3">{matches.length.toLocaleString()} matching entries. Filters on different columns must all match.</p>
+        <select className="w-full mb-3" aria-label="Filter column" value={filterField} onChange={e => setFilterField(e.target.value as Field)}>
+          {fields.map(field => <option value={field} key={field}>{columns[field].label}{active.includes(field) && ' (filtered)'}</option>)}
+        </select>
+        <Conditions field={filterField} key={filterField} />
+      </Dialog>}
+    </section>
   );
-};
+}

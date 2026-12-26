@@ -53,64 +53,33 @@ export interface WorkData {
       part: string;
     } | null;
   }
-  
-  export type SortKey = string;
-  export type SortDirection = 'asc' | 'desc';
-  
-  export interface SortConfig {
-    key: SortKey;
-    direction: SortDirection;
-  }
-  
-  // src/types/AO3Types.ts
-export interface FilterOptions {
-  fandoms: string[];
-  authors: string[];
-  ratings: string[];
-  categories: string[]; // Added this line
-  minWordCount: number;
-  maxWordCount: number;
-  minVisits: number;
-  maxVisits: number;
-  tags: string[];
-  completionStatus: 'all' | 'complete' | 'incomplete';
+
+export interface Ranking {
+  name: string;
+  count: number;
+  url?: string | null;
 }
-  
-  export interface ChartData {
-    labels: string[];
-    datasets: {
-      label: string;
-      data: number[];
-      backgroundColor?: string[] | string;
-      borderColor?: string[] | string;
-      borderWidth?: number;
-    }[];
-  }
-  
-  export interface StatSummary {
-    totalWorks: number;
-    totalAuthors: number;
-    totalWordCount: number;
-    averageWordCount: number;
-    totalVisits: number;
-    mostVisitedWork: {
-      title: string;
-      visits: number;
-    };
-    topAuthors: {
-      name: string;
-      count: number;
-    }[];
-    topFandoms: {
-      name: string;
-      count: number;
-    }[];
-    topRelationships: {
-      name: string;
-      count: number;
-    }[];
-    topFreeformTags: {
-      name: string;
-      count: number;
-    }[];
-  }
+
+export interface StatSummary {
+  totalWorks: number;
+  totalAuthors: number;
+  totalWordCount: number;
+  averageWordCount: number;
+  totalVisits: number;
+  mostVisitedWork?: WorkData;
+  topAuthors: Ranking[];
+  topFandoms: Ranking[];
+  topRelationships: Ranking[];
+  topFreeformTags: Ranking[];
+}
+
+export interface ChartData {
+  labels: string[];
+  datasets: {
+    label: string;
+    data: number[];
+    backgroundColor?: string[] | string;
+    borderColor?: string[] | string;
+    borderWidth?: number;
+  }[];
+}

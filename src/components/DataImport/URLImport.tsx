@@ -3,38 +3,29 @@ import { useEffect } from 'react';
 import { useData } from '../../context/DataContext';
 import { validateWorkData } from '../../utils/dataProcessing';
 
-export const URLImport = () => {
-  const { setWorks, setIsLoading, setError } = useData();
+export function URLImport() {
+  const { setWorks, setError } = useData();
 
   useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const encodedData = urlParams.get('data');
+    const url = new URL(window.location.href);
+    const encoded = url.searchParams.get('data');
+    if (encoded === null) return;
 
-    if (encodedData) {
-      setIsLoading(true);
-
-      try {
-        // Decode the base64 encoded data from the URL
-        const jsonString = decodeURIComponent(atob(encodedData));
-        const data = JSON.parse(jsonString);
-
-        // Validate the structure of the imported data
-        if (!validateWorkData(data)) {
-          throw new Error('Invalid data structure');
-        }
-
-        setWorks(data);
-        setIsLoading(false);
-      } catch (err) {
-        console.error('Failed to parse URL data:', err);
-        const errorMessage = err instanceof Error && err.message === 'Invalid data structure'
-          ? 'Invalid data format in URL. Please make sure the URL contains valid AO3 history data.'
-          : 'Failed to parse data from URL. The data may be corrupted or in an invalid format.';
-        setError(errorMessage);
-        setIsLoading(false);
-      }
+    // The exporter inserts raw base64. URLSearchParams treats '+' as a space.
+    url.searchParams.delete('data');
+    window.history.replaceState(window.history.state, '', url);
+    try {
+      const binary = atob(encoded.replace(/ /g, '+'));
+      const json = binary.trimStart().startsWith('%')
+        ? decodeURIComponent(binary)
+        : new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(binary, c => c.charCodeAt(0)));
+      const data: unknown = JSON.parse(json);
+      if (!validateWorkData(data)) throw new Error('Invalid history');
+      setWorks(data);
+    } catch {
+      setError('Could not read the history link. Download JSON from the exporter and open the file here.');
     }
-  }, [setWorks, setIsLoading, setError]);
+  }, [setWorks, setError]);
 
-  return null; // This component doesn't render anything
-};
+  return null;
+}

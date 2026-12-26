@@ -1,60 +1,46 @@
 // src/components/Visualization/ChartPanel.tsx
-import React, { useMemo } from 'react';
-import { Card } from '../common/Card';
+import { useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { generateChartData } from '../../utils/dataProcessing';
 import { Chart } from './Chart';
+import { ArchiveLink } from '../common/ArchiveLink';
 
-export const ChartPanel: React.FC = () => {
-  const { works } = useData();
-  
-  const chartData = useMemo(() => {
-    return generateChartData(works);
-  }, [works]);
+export default function ChartPanel() {
+  const { summaryWorks } = useData();
+  const charts = useMemo(() => generateChartData(summaryWorks), [summaryWorks]);
+  const fandomLinks = useMemo(() => {
+    const links = new Map<string, string>();
+    summaryWorks.forEach(work => work.fandoms.forEach(fandom => links.set(fandom.name, fandom.url)));
+    return links;
+  }, [summaryWorks]);
+  if (!charts.ratingDistribution.labels.length) return <p>No available works in this selection.</p>;
 
-  return (
-    <div className="space-y-6">
-      <Card title="Top Fandoms Distribution">
-        <div className="py-2">
-          <Chart
-            type="pie"
-            data={chartData.fandomDistribution}
-            height={340}
-          />
-        </div>
-      </Card>
-      
-      <Card title="Word Count Distribution">
-        <div className="py-2">
-          <Chart
-            type="bar"
-            data={chartData.wordCountDistribution}
-            height={340}
-          />
-        </div>
-      </Card>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card title="Category Distribution">
-          <div className="py-2">
-            <Chart
-              type="doughnut"
-              data={chartData.categoryDistribution}
-              height={340}
-            />
-          </div>
-        </Card>
-        
-        <Card title="Rating Distribution">
-          <div className="py-2">
-            <Chart
-              type="pie"
-              data={chartData.ratingDistribution}
-              height={340}
-            />
-          </div>
-        </Card>
-      </div>
+  const distributions = [
+    { title: 'Top fandoms', data: charts.fandomDistribution, type: 'pie' },
+    { title: 'Word count', data: charts.wordCountDistribution, type: 'bar' },
+    { title: 'Categories', data: charts.categoryDistribution, type: 'doughnut' },
+    { title: 'Ratings', data: charts.ratingDistribution, type: 'pie' },
+  ] as const;
+
+  return <>
+    <p className="muted text-sm mb-3">A work can appear in several fandoms or categories. Counts exclude deleted entries.</p>
+    <div className="grid lg:grid-cols-2 gap-4">
+      {distributions.map(({ title, data, type }) => (
+        <section key={title} className="ao3-card p-5 min-w-0">
+          <h3 className="mb-3">{title}</h3>
+          <Chart type={type} data={data} height={300} />
+          <ul className="mt-3 text-sm">
+            {data.labels.map((label, index) => <li key={label} className="flex justify-between items-center gap-2 py-1 border-t">
+              <div className="grow min-w-0">
+                {data === charts.fandomDistribution
+                  ? <ArchiveLink label={label} path={fandomLinks.get(label)} copy />
+                  : label}
+              </div>
+              <span>{data.datasets[0].data[index].toLocaleString()}</span>
+            </li>)}
+          </ul>
+        </section>
+      ))}
     </div>
-  );
-};
+  </>;
+}

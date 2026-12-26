@@ -11,7 +11,7 @@ interface IconProps {
 }
 
 export const Icon: React.FC<IconProps> = ({ icon, size = 'md', className = '' }) => {
-  const sizeClass = `icon-${size}`;
+  const sizeClass = { sm: 'icon-sm', md: 'icon-md', lg: 'icon-lg' }[size];
   const combinedClassName = `${sizeClass} ${className}`;
   
   // Return the appropriate SVG based on the icon prop
